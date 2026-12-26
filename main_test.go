@@ -168,7 +168,9 @@ func TestPortableParity(t *testing.T) {
 				t.Fatal(e)
 			}
 			got := map[string]bool{}
-			for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+			for _, line := range strings.Split(strings.TrimSuffix(string(b), "\n"), "\n") {
+				// The Windows C runtime writes CRLF; preserve greeting text but normalize the record separator.
+				line = strings.TrimSuffix(line, "\r")
 				if line != "" {
 					got[line] = true
 				}
@@ -179,7 +181,7 @@ func TestPortableParity(t *testing.T) {
 			for _, v := range g {
 				line := strings.Join([]string{v.PackID, v.Rule.ID, v.Rule.Title, v.Rule.Message}, "\t")
 				if !got[line] {
-					t.Fatalf("%s missing %q", day, line)
+					t.Fatalf("%s missing %q; C output: %q", day, line, b)
 				}
 			}
 		}
