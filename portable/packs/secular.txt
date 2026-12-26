@@ -1,0 +1,4 @@
+FESTIVE1	secular	General celebrations	0
+new-year	fixed	1	1	0	Happy New Year!	Here’s to new beginnings and good days ahead.
+new-years-eve	fixed	12	31	0	Happy New Year’s Eve!	Wishing you a peaceful close to the year.
+valentines	fixed	2	14	0	Happy Valentine’s Day!	May today bring kindness and good company.

@@ -1,0 +1,15 @@
+{
+  "id": "hindu-sg",
+  "name": "Hindu holidays, Singapore calendar",
+  "rules": [
+    {
+      "id": "deepavali",
+      "kind": "date",
+      "title": "Happy Deepavali!",
+      "message": "May the festival of lights bring joy and peace.",
+      "date": "2027-10-28"
+    }
+  ],
+  "valid_year": 2027,
+  "source": "https://www.mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027"
+}

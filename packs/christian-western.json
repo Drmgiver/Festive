@@ -1,0 +1,51 @@
+{
+  "id": "christian-western",
+  "name": "Western Christian",
+  "rules": [
+    {
+      "id": "christmas-eve",
+      "kind": "fixed",
+      "title": "Peaceful Christmas Eve",
+      "message": "May peace and hope fill your home tonight.",
+      "month": 12,
+      "day": 24
+    },
+    {
+      "id": "christmas",
+      "kind": "fixed",
+      "title": "Merry Christmas!",
+      "message": "May the joy of Christ’s birth brighten your day.",
+      "month": 12,
+      "day": 25
+    },
+    {
+      "id": "palm-sunday",
+      "kind": "easter",
+      "title": "Blessed Palm Sunday",
+      "message": "Wishing you a meaningful start to Holy Week.",
+      "offset": -7
+    },
+    {
+      "id": "good-friday",
+      "kind": "easter",
+      "title": "Good Friday",
+      "message": "May this day bring quiet reflection and hope.",
+      "offset": -2
+    },
+    {
+      "id": "easter",
+      "kind": "easter",
+      "title": "Happy Easter!",
+      "message": "May the joy of the Resurrection fill your day.",
+      "offset": 0
+    },
+    {
+      "id": "pentecost",
+      "kind": "easter",
+      "title": "Blessed Pentecost",
+      "message": "Wishing you peace and renewed spirit.",
+      "offset": 49
+    }
+  ],
+  "source": "https://www.usccb.org/resources/2027cal.pdf"
+}

@@ -1,0 +1,235 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright (C) 2026 Festive contributors
+
+package main
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"runtime"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+)
+
+func date(s string) time.Time {
+	d, e := validDate(s)
+	if e != nil {
+		panic(e)
+	}
+	return d
+}
+func TestDates(t *testing.T) {
+	cases := map[int]string{2024: "2024-03-31", 2025: "2025-04-20", 2026: "2026-04-05", 2027: "2027-03-28", 2028: "2028-04-16", 2038: "2038-04-25", 1818: "1818-03-22"}
+	for y, want := range cases {
+		if got := easter(y).Format("2006-01-02"); got != want {
+			t.Errorf("%d got %s want %s", y, got, want)
+		}
+	}
+	for _, c := range []struct {
+		r    Rule
+		day  string
+		want bool
+	}{
+		{Rule{Kind: "fixed", Month: 2, Day: 29}, "2028-02-29", true},
+		{Rule{Kind: "weekday", Month: 5, Weekday: 1, Nth: -1}, "2027-05-31", true},
+		{Rule{Kind: "weekday", Month: 5, Weekday: 1, Nth: -1}, "2027-05-24", false},
+		{Rule{Kind: "weekday", Month: 11, Weekday: 4, Nth: 4}, "2027-11-25", true},
+		{Rule{Kind: "easter", Offset: -2}, "2027-03-26", true},
+		{Rule{Kind: "easter", Offset: -100}, "2026-12-18", true},
+		{Rule{Kind: "date", Date: "2027-12-25"}, "2028-12-25", false},
+	} {
+		if got := c.r.occurs(date(c.day)); got != c.want {
+			t.Errorf("%+v %s got %t", c.r, c.day, got)
+		}
+	}
+}
+func TestMatchingAndExpiry(t *testing.T) {
+	p, e := packs(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	if len(p) != 7 {
+		t.Fatalf("wanted seven packs, got %d", len(p))
+	}
+	for _, c := range []struct {
+		ids []string
+		day string
+		n   int
+	}{
+		{nil, "2027-12-25", 0},
+		{[]string{"christian-western", "jewish-diaspora"}, "2027-12-25", 2},
+		{[]string{"christian-western", "christian-western"}, "2027-12-25", 1},
+		{[]string{"jewish-diaspora"}, "2028-12-25", 0},
+		{[]string{"muslim-sg"}, "2027-03-10", 1},
+		{[]string{"buddhist-sg"}, "2027-05-20", 1},
+		{[]string{"hindu-sg"}, "2027-10-28", 1},
+		{[]string{"civic-us"}, "2027-11-25", 1},
+	} {
+		g, e := matching(p, Config{c.ids}, date(c.day))
+		if e != nil || len(g) != c.n {
+			t.Errorf("%+v got %v %v", c, g, e)
+		}
+	}
+	if _, e = matching(p, Config{[]string{"missing"}}, date("2027-01-01")); e == nil {
+		t.Fatal("missing enabled pack accepted")
+	}
+}
+func TestStateDedupAndRetry(t *testing.T) {
+	root := t.TempDir()
+	g := []Greeting{{"test", Rule{ID: "test", Title: "Hello", Message: "World"}}}
+	day := date("2027-01-01")
+	var n atomic.Int32
+	f := func(string, string) error { n.Add(1); return nil }
+	var wg sync.WaitGroup
+	for i := 0; i < 12; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if e := deliver(root, day, g, f); e != nil {
+				t.Error(e)
+			}
+		}()
+	}
+	wg.Wait()
+	if n.Load() != 1 {
+		t.Fatalf("concurrent calls delivered %d times", n.Load())
+	}
+	if e := deliver(root, day, g, f); e != nil || n.Load() != 1 {
+		t.Fatal("duplicate")
+	}
+	next := day.AddDate(0, 0, 1)
+	if e := deliver(root, next, g, func(string, string) error { return errors.New("failed") }); e == nil {
+		t.Fatal("missed failure")
+	}
+	if e := deliver(root, next, g, f); e != nil || n.Load() != 2 {
+		t.Fatal("retry failed")
+	}
+}
+func TestPackValidation(t *testing.T) {
+	for _, s := range []string{
+		`{"id":"../bad","name":"Bad","rules":[]}`,
+		`{"id":"test","name":"Test","rules":[{"id":"a","kind":"fixed","month":2,"day":31,"title":"T","message":"M"}]}`,
+		`{"id":"test","name":"Test","rules":[{"id":"a","kind":"date","date":"2027-01-02","title":"T","message":"M"}],"valid_year":2028}`,
+		`{"id":"test","name":"Test","rules":[{"id":"a","kind":"weekday","month":3,"weekday":7,"nth":1,"title":"T","message":"M"}]}`,
+	} {
+		if _, e := readPack(strings.NewReader(s)); e == nil {
+			t.Errorf("bad pack accepted: %s", s)
+		}
+	}
+}
+func TestConfig(t *testing.T) {
+	root := t.TempDir()
+	if e := saveConfig(root, Config{[]string{"secular", "christian-western"}}); e != nil {
+		t.Fatal(e)
+	}
+	if e := saveConfig(root, Config{[]string{"civic-us"}}); e != nil {
+		t.Fatal(e)
+	}
+	c, e := loadConfig(root)
+	if e != nil || len(c.Enabled) != 1 || c.Enabled[0] != "civic-us" {
+		t.Fatal(c, e)
+	}
+}
+func TestPortableParity(t *testing.T) {
+	cc, e := exec.LookPath("cc")
+	if e != nil {
+		t.Skip("C compiler unavailable")
+	}
+	exe := filepath.Join(t.TempDir(), "calendar")
+	b, e := exec.Command(cc, "-std=c89", "-Wall", "-Wextra", "-Werror", "-pedantic", "portable/calendar.c", "portable/pack.c", "portable/cli.c", "-o", exe).CombinedOutput()
+	if e != nil {
+		t.Fatalf("%v %s", e, b)
+	}
+	p, e := packs(t.TempDir())
+	if e != nil {
+		t.Fatal(e)
+	}
+	var ids, paths []string
+	for id := range p {
+		ids = append(ids, id)
+		paths = append(paths, filepath.Join("portable", "packs", id+".txt"))
+	}
+	for _, y := range []int{2024, 2027, 2028, 2038} {
+		for day := date(fmt.Sprintf("%04d-01-01", y)); day.Year() == y; day = day.AddDate(0, 0, 1) {
+			args := append([]string{day.Format("2006-01-02")}, paths...)
+			cmd := exec.Command(exe, args...)
+			b, e := cmd.Output()
+			if e != nil {
+				t.Fatal(e)
+			}
+			g, e := matching(p, Config{ids}, day)
+			if e != nil {
+				t.Fatal(e)
+			}
+			got := map[string]bool{}
+			for _, line := range strings.Split(strings.TrimSpace(string(b)), "\n") {
+				if line != "" {
+					got[line] = true
+				}
+			}
+			if len(got) != len(g) {
+				t.Fatalf("%s: portable count %d, Go %d", day, len(got), len(g))
+			}
+			for _, v := range g {
+				line := strings.Join([]string{v.PackID, v.Rule.ID, v.Rule.Title, v.Rule.Message}, "\t")
+				if !got[line] {
+					t.Fatalf("%s missing %q", day, line)
+				}
+			}
+		}
+	}
+}
+
+func TestUnixNotificationFallback(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("requires executable POSIX shell fixtures")
+	}
+	for _, tc := range []struct {
+		name, primary, dialog string
+		wantDialog, wantError bool
+	}{
+		{"native", "exit 0", "exit 2", false, false},
+		{"missing service", "echo 'ServiceUnknown' >&2; exit 1", "exit 0", true, false},
+		{"missing binary", "", "exit 5", true, false},
+		{"timeout", "exit 1", "exit 5", true, false},
+		{"dismissed", "exit 1", "exit 1", true, false},
+		{"headless", "exit 1", "echo 'cannot open display' >&2; exit 1", true, true},
+		{"both missing", "", "", false, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			dir := t.TempDir()
+			log := filepath.Join(dir, "calls")
+			t.Setenv("PATH", dir)
+			t.Setenv("FESTIVE_TEST_LOG", log)
+			for name, body := range map[string]string{"notify-send": tc.primary, "zenity": tc.dialog} {
+				if body != "" {
+					script := "#!/bin/sh\nprintf '%s\\n' " + name + " \"$@\" >> \"$FESTIVE_TEST_LOG\"\n" + body + "\n"
+					if err := os.WriteFile(filepath.Join(dir, name), []byte(script), 0700); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			e := notifyUnix("--title", "Text <b> & more")
+			if (e != nil) != tc.wantError {
+				t.Fatalf("result: %v", e)
+			}
+			b, _ := os.ReadFile(log)
+			out := string(b)
+			if strings.Contains(out, "zenity\n") != tc.wantDialog {
+				t.Fatalf("unexpected invocation: %q", out)
+			}
+			if tc.wantDialog && !strings.Contains(out, "--no-markup\n--timeout=20\n--title=Festive\n--text=--title\n\nText <b> & more\n") {
+				t.Fatalf("unexpected popup arguments: %q", out)
+			}
+			if tc.primary != "" && !strings.Contains(out, "Text &lt;b&gt; &amp; more") {
+				t.Fatalf("native notification not escaped: %q", out)
+			}
+		})
+	}
+}

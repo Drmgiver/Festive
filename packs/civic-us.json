@@ -1,0 +1,76 @@
+{
+  "id": "civic-us",
+  "name": "United States civic observances",
+  "rules": [
+    {
+      "id": "mlk",
+      "kind": "weekday",
+      "title": "Martin Luther King Jr. Day",
+      "message": "A day to reflect on equality and service.",
+      "month": 1,
+      "weekday": 1,
+      "nth": 3
+    },
+    {
+      "id": "washington",
+      "kind": "weekday",
+      "title": "Presidents’ Day",
+      "message": "Wishing you a restful day.",
+      "month": 2,
+      "weekday": 1,
+      "nth": 3
+    },
+    {
+      "id": "memorial",
+      "kind": "weekday",
+      "title": "Memorial Day",
+      "message": "Today we remember those who died in service.",
+      "month": 5,
+      "weekday": 1,
+      "nth": -1
+    },
+    {
+      "id": "juneteenth",
+      "kind": "fixed",
+      "title": "Juneteenth",
+      "message": "A day to honor freedom and reflect on history.",
+      "month": 6,
+      "day": 19
+    },
+    {
+      "id": "independence",
+      "kind": "fixed",
+      "title": "Happy Independence Day!",
+      "message": "Wishing you a safe and joyful Fourth of July.",
+      "month": 7,
+      "day": 4
+    },
+    {
+      "id": "labor",
+      "kind": "weekday",
+      "title": "Happy Labor Day!",
+      "message": "Here’s to the people whose work shapes our communities.",
+      "month": 9,
+      "weekday": 1,
+      "nth": 1
+    },
+    {
+      "id": "veterans",
+      "kind": "fixed",
+      "title": "Veterans Day",
+      "message": "Thank you to those who have served.",
+      "month": 11,
+      "day": 11
+    },
+    {
+      "id": "thanksgiving",
+      "kind": "weekday",
+      "title": "Happy Thanksgiving!",
+      "message": "May you find something to be grateful for today.",
+      "month": 11,
+      "weekday": 4,
+      "nth": 4
+    }
+  ],
+  "source": "https://www.opm.gov/policy-data-oversight/pay-leave/federal-holidays/"
+}

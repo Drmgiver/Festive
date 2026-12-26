@@ -1,0 +1,2 @@
+FESTIVE1	hindu-sg	Hindu holidays, Singapore calendar	2027
+deepavali	date	2027	10	28	Happy Deepavali!	May the festival of lights bring joy and peace.

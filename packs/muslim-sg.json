@@ -1,0 +1,22 @@
+{
+  "id": "muslim-sg",
+  "name": "Muslim holidays, Singapore calendar",
+  "rules": [
+    {
+      "id": "eid-fitr",
+      "kind": "date",
+      "title": "Eid Mubarak!",
+      "message": "Wishing you a joyful Eid al-Fitr.",
+      "date": "2027-03-10"
+    },
+    {
+      "id": "eid-adha",
+      "kind": "date",
+      "title": "Eid Mubarak!",
+      "message": "Wishing you a peaceful Eid al-Adha.",
+      "date": "2027-05-17"
+    }
+  ],
+  "valid_year": 2027,
+  "source": "https://www.mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027"
+}

@@ -1,0 +1,7 @@
+FESTIVE1	christian-western	Western Christian	0
+christmas-eve	fixed	12	24	0	Peaceful Christmas Eve	May peace and hope fill your home tonight.
+christmas	fixed	12	25	0	Merry Christmas!	May the joy of Christ’s birth brighten your day.
+palm-sunday	easter	-7	0	0	Blessed Palm Sunday	Wishing you a meaningful start to Holy Week.
+good-friday	easter	-2	0	0	Good Friday	May this day bring quiet reflection and hope.
+easter	easter	0	0	0	Happy Easter!	May the joy of the Resurrection fill your day.
+pentecost	easter	49	0	0	Blessed Pentecost	Wishing you peace and renewed spirit.

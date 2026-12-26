@@ -1,0 +1,8 @@
+FESTIVE1	jewish-diaspora	Jewish diaspora, daytime greetings	2027
+purim	date	2027	3	23	Happy Purim!	Wishing you joy and celebration.
+passover	date	2027	4	22	Chag Pesach Sameach!	Wishing you a joyful Passover.
+shavuot	date	2027	6	11	Chag Shavuot Sameach!	Wishing you a meaningful and joyful holiday.
+rosh-hashanah	date	2027	10	2	Shanah Tovah!	May you have a good and sweet new year.
+yom-kippur	date	2027	10	11	Yom Kippur	Wishing you a meaningful day of reflection.
+sukkot	date	2027	10	16	Chag Sukkot Sameach!	Wishing you a wonderful festival.
+hanukkah	date	2027	12	25	Happy Hanukkah!	May your holiday be filled with light.

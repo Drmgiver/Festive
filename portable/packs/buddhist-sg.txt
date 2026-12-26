@@ -1,0 +1,2 @@
+FESTIVE1	buddhist-sg	Buddhist holidays, Singapore calendar	2027
+vesak	date	2027	5	20	Happy Vesak Day!	Wishing you peace and compassion.

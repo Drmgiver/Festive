@@ -1,0 +1,45 @@
+name: Festive CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - name: Unit and portable engine tests
+        run: go test -buildvcs=false -v ./...
+      - name: Native Windows CLI, startup and background command
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\ci\windows-smoke.ps1
+
+  preview:
+    name: Cross-platform preview package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: '1.25.5'
+          cache: false
+      - name: Build all 13 OS and architecture targets
+        run: bash ci/package.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Festive-GPLv3-preview
+          path: dist/*.zip
+          compression-level: 0

@@ -1,0 +1,30 @@
+{
+  "id": "secular",
+  "name": "General celebrations",
+  "rules": [
+    {
+      "id": "new-year",
+      "kind": "fixed",
+      "title": "Happy New Year!",
+      "message": "Here’s to new beginnings and good days ahead.",
+      "month": 1,
+      "day": 1
+    },
+    {
+      "id": "new-years-eve",
+      "kind": "fixed",
+      "title": "Happy New Year’s Eve!",
+      "message": "Wishing you a peaceful close to the year.",
+      "month": 12,
+      "day": 31
+    },
+    {
+      "id": "valentines",
+      "kind": "fixed",
+      "title": "Happy Valentine’s Day!",
+      "message": "May today bring kindness and good company.",
+      "month": 2,
+      "day": 14
+    }
+  ]
+}

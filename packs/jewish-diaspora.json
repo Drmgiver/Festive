@@ -1,0 +1,57 @@
+{
+  "id": "jewish-diaspora",
+  "name": "Jewish diaspora, daytime greetings",
+  "rules": [
+    {
+      "id": "purim",
+      "kind": "date",
+      "title": "Happy Purim!",
+      "message": "Wishing you joy and celebration.",
+      "date": "2027-03-23"
+    },
+    {
+      "id": "passover",
+      "kind": "date",
+      "title": "Chag Pesach Sameach!",
+      "message": "Wishing you a joyful Passover.",
+      "date": "2027-04-22"
+    },
+    {
+      "id": "shavuot",
+      "kind": "date",
+      "title": "Chag Shavuot Sameach!",
+      "message": "Wishing you a meaningful and joyful holiday.",
+      "date": "2027-06-11"
+    },
+    {
+      "id": "rosh-hashanah",
+      "kind": "date",
+      "title": "Shanah Tovah!",
+      "message": "May you have a good and sweet new year.",
+      "date": "2027-10-02"
+    },
+    {
+      "id": "yom-kippur",
+      "kind": "date",
+      "title": "Yom Kippur",
+      "message": "Wishing you a meaningful day of reflection.",
+      "date": "2027-10-11"
+    },
+    {
+      "id": "sukkot",
+      "kind": "date",
+      "title": "Chag Sukkot Sameach!",
+      "message": "Wishing you a wonderful festival.",
+      "date": "2027-10-16"
+    },
+    {
+      "id": "hanukkah",
+      "kind": "date",
+      "title": "Happy Hanukkah!",
+      "message": "May your holiday be filled with light.",
+      "date": "2027-12-25"
+    }
+  ],
+  "valid_year": 2027,
+  "source": "https://www.chabad.org/holidays/default_cdo/year/2027/jewish/holidays-2027.htm"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "buddhist-sg",
+  "name": "Buddhist holidays, Singapore calendar",
+  "rules": [
+    {
+      "id": "vesak",
+      "kind": "date",
+      "title": "Happy Vesak Day!",
+      "message": "Wishing you peace and compassion.",
+      "date": "2027-05-20"
+    }
+  ],
+  "valid_year": 2027,
+  "source": "https://www.mom.gov.sg/newsroom/press-releases/2026/0618-public-holidays-for-2027"
+}

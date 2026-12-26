@@ -1,0 +1,3 @@
+FESTIVE1	muslim-sg	Muslim holidays, Singapore calendar	2027
+eid-fitr	date	2027	3	10	Eid Mubarak!	Wishing you a joyful Eid al-Fitr.
+eid-adha	date	2027	5	17	Eid Mubarak!	Wishing you a peaceful Eid al-Adha.
