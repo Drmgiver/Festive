@@ -43,3 +43,20 @@ jobs:
           name: Festive-GPLv3-preview
           path: dist/*.zip
           compression-level: 0
+      - name: Build Debian amd64 package
+        run: sh packaging/debian/build-deb.sh amd64
+      - name: Verify Debian metadata and extracted entry point
+        run: |
+          deb=$(find dist -maxdepth 1 -name '*.deb' -print -quit)
+          test "$(dpkg-deb --field "$deb" Architecture)" = amd64
+          test "$(dpkg-deb --field "$deb" Package)" = festive-greetings
+          test "$(dpkg-deb --field "$deb" Version)" = 0.1.4-1
+          root=$(mktemp -d)
+          dpkg-deb --extract "$deb" "$root"
+          test "$("$root/usr/bin/festive" version)" = 0.1.4
+          test -s "$root/usr/share/doc/festive-greetings/source.tar.gz"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Festive-DEB-preview
+          path: dist/*.deb
+          compression-level: 0

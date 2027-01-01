@@ -98,6 +98,29 @@ No new Windows build inherits the trust decision for an earlier binary.
 The previous Microsoft-cleared 0.1.3 Windows preview remains unchanged;
 never disable protection to run a new binary.
 
+## Debian/Ubuntu/Pop!_OS installation
+
+Use the local `festive-greetings_0.1.4-1_amd64.deb` package for a stable system
+binary path. For an existing installation:
+
+    sudo apt install ./festive-greetings_0.1.4-1_amd64.deb
+    festive install
+    festive status
+
+Run `festive install` as your desktop user, not root; this updates the
+previous per-user startup path, including Tres' managed Labwc hook.
+Log out and in to ensure the new binary is the running background process.
+Calendar choices, sent history and catch-up preferences are retained.
+Run `festive check` for an immediate check. Apt upgrades do not require
+moving downloaded executable files. To remove the package, first run
+`festive uninstall` as your desktop user and then `sudo apt remove
+festive-greetings`. Preferences are deliberately preserved.
+The package never modifies user home directories in root maintainer scripts.
+
+Build a local package from the source checkout using
+`sh packaging/debian/build-deb.sh amd64` (also supports arm64 and i386).
+The resulting package includes the corresponding GPLv3 source archive.
+
 ## Labwc and Tres startup (Linux/BSD)
 
 Festive 0.1.2 recognizes a Linux Labwc session using its desktop name and
