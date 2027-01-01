@@ -17,6 +17,7 @@ import (
 	"regexp"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -24,7 +25,9 @@ import (
 //go:embed packs/*.json
 var builtins embed.FS
 
-const version = "0.1.3"
+const version = "0.1.4"
+const defaultCatchUpDays = 7
+const maxCatchUpDays = 30
 
 var validID = regexp.MustCompile("^[a-z0-9][a-z0-9-]{0,63}$")
 
@@ -275,7 +278,14 @@ func matching(all map[string]Pack, c Config, day time.Time) ([]Greeting, error) 
 type Notifier func(title, message string) error
 
 func deliver(root string, day time.Time, greetings []Greeting, notify Notifier) error {
-	dir := filepath.Join(root, "sent", day.Format("2006-01-02"))
+	return deliverOccurrence(root, day, day, greetings, notify)
+}
+
+// Keep the on-disk marker keyed to the original holiday date, never the
+// catch-up date. Earlier releases and simultaneous checkers therefore use
+// the same claim and cannot repeat a previously delivered greeting.
+func deliverOccurrence(root string, occasion, today time.Time, greetings []Greeting, notify Notifier) error {
+	dir := filepath.Join(root, "sent", occasion.Format("2006-01-02"))
 	if len(greetings) == 0 {
 		return nil
 	}
@@ -303,13 +313,56 @@ func deliver(root string, day time.Time, greetings []Greeting, notify Notifier) 
 			errs = append(errs, e)
 			continue
 		}
-		if e = notify(g.Rule.Title, g.Rule.Message); e != nil {
+		title, message := greetingText(g.Rule, occasion, today)
+		if e = notify(title, message); e != nil {
 			os.Remove(path)
 			errs = append(errs, e)
 		}
 	}
 	return errors.Join(errs...)
 }
+
+// Work with calendar dates rather than 24-hour intervals. DST changes and
+// a New Year's rollover must not shorten or extend the catch-up window.
+func calendarDay(t time.Time) time.Time {
+	y, m, d := t.Date()
+	return time.Date(y, m, d, 0, 0, 0, 0, time.UTC)
+}
+
+func truncateGreeting(text string, size int) string {
+	runes := []rune(text)
+	if len(runes) <= size {
+		return text
+	}
+	return string(runes[:size-1]) + "…"
+}
+
+func greetingText(r Rule, occasion, today time.Time) (string, string) {
+	if !calendarDay(occasion).Before(calendarDay(today)) {
+		return r.Title, r.Message
+	}
+	// Preserve the actual message, but make its original date explicit.
+	// Match the existing pack limits for native notification compatibility.
+	return truncateGreeting("Belated: "+r.Title, 63),
+		truncateGreeting("For "+occasion.Format("2006-01-02")+": "+r.Message, 240)
+}
+
+// Separate preference file leaves config.json compatible with 0.1.3.
+func catchUpDays(root string) (int, error) {
+	data, e := os.ReadFile(filepath.Join(root, "catch-up-days"))
+	if os.IsNotExist(e) {
+		return defaultCatchUpDays, nil
+	}
+	if e != nil {
+		return 0, e
+	}
+	n, e := strconv.Atoi(strings.TrimSpace(string(data)))
+	if e != nil || n < 0 || n > maxCatchUpDays {
+		return 0, fmt.Errorf("catch-up days must be 0–%d", maxCatchUpDays)
+	}
+	return n, nil
+}
+
 func check(root string, day time.Time, notify Notifier) error {
 	p, e := packs(root)
 	if e != nil {
@@ -319,11 +372,25 @@ func check(root string, day time.Time, notify Notifier) error {
 	if e != nil {
 		return e
 	}
-	g, e := matching(p, c, day)
+	days, e := catchUpDays(root)
 	if e != nil {
 		return e
 	}
-	return deliver(root, day, g, notify)
+	today := calendarDay(day)
+	// Today's greetings take priority. Look back only the configured
+	// number of calendar days in currently enabled packs, newest first.
+	var errs []error
+	for age := 0; age <= days; age++ {
+		occasion := today.AddDate(0, 0, -age)
+		g, e := matching(p, c, occasion)
+		if e != nil {
+			return errors.Join(append(errs, e)...)
+		}
+		if e = deliverOccurrence(root, occasion, today, g, notify); e != nil {
+			errs = append(errs, e)
+		}
+	}
+	return errors.Join(errs...)
 }
 func runCommand(name string, args []string, env []string) error {
 	return runCommandAccept(name, args, env, nil)
@@ -529,7 +596,8 @@ func usage() {
   import FILE.json          Copy an editable calendar pack
   preview [YYYY-MM-DD]      Preview greetings, no notifications or state changes
   test                      Send a sample desktop notification
-  check                     Deliver today's unsent greetings once
+  check                     Deliver today's and recent unsent greetings
+  catch-up [DAYS]           Show or set missed-day window (0–30; default 7)
   install                   Enable automatic greetings at next desktop login
   install --xdg             Use only XDG desktop startup (Linux/BSD)
   install --labwc-autostart PATH  Use an existing Labwc startup script
@@ -556,8 +624,32 @@ func cli(args []string) error {
 	case "help", "--help", "-h":
 		usage()
 		return nil
+	case "catch-up":
+		if len(args) > 1 {
+			return errors.New("catch-up takes at most one number of days")
+		}
+		if len(args) == 1 {
+			n, e := strconv.Atoi(args[0])
+			if e != nil || n < 0 || n > maxCatchUpDays {
+				return fmt.Errorf("catch-up days must be 0–%d (0 disables belated greetings)", maxCatchUpDays)
+			}
+			if e = writeAtomic(filepath.Join(root, "catch-up-days"), []byte(strconv.Itoa(n)+"\n"), 0600); e != nil {
+				return e
+			}
+		}
+		n, e := catchUpDays(root)
+		if e != nil {
+			return e
+		}
+		fmt.Printf("Belated greeting window: %d days (0 = off)\n", n)
+		return nil
 	case "status":
 		fmt.Printf("Data: %s\nStartup installed: %t\n", root, installed())
+		days, e := catchUpDays(root)
+		if e != nil {
+			return e
+		}
+		fmt.Printf("Belated greeting window: %d days (0 = off)\n", days)
 		if isUnixDesktop() {
 			p, e := readHookRecord(root)
 			if e != nil {

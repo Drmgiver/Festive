@@ -4,6 +4,7 @@
 package main
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -233,5 +234,175 @@ func TestUnixNotificationFallback(t *testing.T) {
 				t.Fatalf("native notification not escaped: %q", out)
 			}
 		})
+	}
+}
+
+func TestBelatedGreetingWindowAndPriorMarker(t *testing.T) {
+	root := t.TempDir()
+	if e := saveConfig(root, Config{[]string{"christian-western", "secular"}}); e != nil {
+		t.Fatal(e)
+	}
+	// Simulate a greeting sent by 0.1.3 on December 31.
+	p, e := packs(root)
+	if e != nil {
+		t.Fatal(e)
+	}
+	g, e := matching(p, Config{[]string{"secular"}}, date("2026-12-31"))
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e := deliver(root, date("2026-12-31"), g, func(string, string) error { return nil }); e != nil {
+		t.Fatal(e)
+	}
+	var titles, messages []string
+	notify := func(title, message string) error {
+		titles = append(titles, title)
+		messages = append(messages, message)
+		return nil
+	}
+	if e := check(root, date("2027-01-01"), notify); e != nil {
+		t.Fatal(e)
+	}
+	if strings.Join(titles, "|") != "Happy New Year!|Belated: Merry Christmas!" {
+		t.Fatalf("unexpected greetings: %v", titles)
+	}
+	if !strings.HasPrefix(messages[1], "For 2026-12-25: ") || strings.HasPrefix(messages[0], "For ") {
+		t.Fatalf("unexpected message context: %v", messages)
+	}
+	if _, e := os.Stat(filepath.Join(root, "sent", "2026-12-25", "christian-western", "christmas")); e != nil {
+		t.Fatal("missing original occurrence marker", e)
+	}
+	if e := check(root, date("2027-01-02"), notify); e != nil || len(titles) != 2 {
+		t.Fatal("duplicate across dates", titles, e)
+	}
+	// The boundary is exactly 7 past calendar days and does not include
+	// Christmas Eve, even after a first launch on New Year's Day.
+	if _, e := os.Stat(filepath.Join(root, "sent", "2026-12-24")); !os.IsNotExist(e) {
+		t.Fatal("out-of-window holiday was marked", e)
+	}
+}
+
+func TestBelatedRetryOptOutAndBounds(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("FESTIVE_HOME", root)
+	if e := cli([]string{"enable", "christian-western"}); e != nil {
+		t.Fatal(e)
+	}
+	n := 0
+	f := func(title, message string) error {
+		n++
+		if title != "Belated: Merry Christmas!" {
+			t.Fatal(title)
+		}
+		if n == 1 {
+			return errors.New("temporary failure")
+		}
+		return nil
+	}
+	if e := cli([]string{"catch-up", "0"}); e != nil {
+		t.Fatal(e)
+	}
+	if e := check(root, date("2027-01-01"), f); e != nil || n != 0 {
+		t.Fatal(e, n)
+	}
+	if e := cli([]string{"catch-up", "7"}); e != nil {
+		t.Fatal(e)
+	}
+	if e := check(root, date("2027-01-01"), f); e == nil || n != 1 {
+		t.Fatal(e, n)
+	}
+	if e := check(root, date("2027-01-01"), f); e != nil || n != 2 {
+		t.Fatal(e, n)
+	}
+	if e := check(root, date("2027-01-01"), f); e != nil || n != 2 {
+		t.Fatal(e, n)
+	}
+	for _, invalid := range []string{"-1", "31", "no"} {
+		if e := cli([]string{"catch-up", invalid}); e == nil {
+			t.Fatal("accepted", invalid)
+		}
+	}
+	if days, e := catchUpDays(root); e != nil || days != 7 {
+		t.Fatal(days, e)
+	}
+}
+
+func TestBelatedDSTAndLength(t *testing.T) {
+	loc, e := time.LoadLocation("America/New_York")
+	if e != nil {
+		t.Skip("zoneinfo unavailable")
+	}
+	today := time.Date(2027, 3, 15, 0, 0, 0, 0, loc)
+	root := t.TempDir()
+	p := Pack{ID: "dst", Name: "Test", Rules: []Rule{{ID: "day", Title: "Hello", Message: "World", Kind: "date", Date: "2027-03-08"}}}
+	b, e := json.Marshal(p)
+	if e != nil {
+		t.Fatal(e)
+	}
+	if e = writeAtomic(filepath.Join(root, "packs", "dst.json"), b, 0600); e != nil {
+		t.Fatal(e)
+	}
+	if e = saveConfig(root, Config{[]string{"dst"}}); e != nil {
+		t.Fatal(e)
+	}
+	n := 0
+	e = check(root, today, func(title, message string) error {
+		n++
+		if title != "Belated: Hello" || message != "For 2027-03-08: World" {
+			t.Fatal(title, message)
+		}
+		return nil
+	})
+	if e != nil || n != 1 {
+		t.Fatal(e, n)
+	}
+	title, message := greetingText(Rule{Title: strings.Repeat("é", 63), Message: strings.Repeat("界", 240)}, date("2027-03-08"), today)
+	if len([]rune(title)) != 63 || len([]rune(message)) != 240 {
+		t.Fatal("bad lengths")
+	}
+}
+
+func TestBelatedDatedPackAcrossYearAndConcurrentChecks(t *testing.T) {
+	root := t.TempDir()
+	p := Pack{ID: "year2026", Name: "Test 2026", ValidYear: 2026, Rules: []Rule{{ID: "past", Title: "Old year", Message: "Best wishes", Kind: "date", Date: "2026-12-30"}}}
+	future := Pack{ID: "future2027", Name: "Test 2027", ValidYear: 2027, Rules: []Rule{{ID: "future", Title: "Future", Message: "Not yet", Kind: "date", Date: "2027-01-02"}}}
+	for _, v := range []Pack{p, future} {
+		b, e := json.Marshal(v)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if e = writeAtomic(filepath.Join(root, "packs", v.ID+".json"), b, 0600); e != nil {
+			t.Fatal(e)
+		}
+	}
+	if e := saveConfig(root, Config{[]string{p.ID, future.ID}}); e != nil {
+		t.Fatal(e)
+	}
+	var n atomic.Int32
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if e := check(root, date("2027-01-01"), func(title, message string) error {
+				if title != "Belated: Old year" || message != "For 2026-12-30: Best wishes" {
+					t.Errorf("unexpected greeting: %s %s", title, message)
+				}
+				n.Add(1)
+				return nil
+			}); e != nil {
+				t.Error(e)
+			}
+		}()
+	}
+	wg.Wait()
+	if n.Load() != 1 {
+		t.Fatalf("expected exactly one expired-year greeting, got %d", n.Load())
+	}
+	if e := saveConfig(root, Config{nil}); e != nil {
+		t.Fatal(e)
+	}
+	if e := check(root, date("2027-01-02"), func(string, string) error { n.Add(1); return nil }); e != nil || n.Load() != 1 {
+		t.Fatal("disabled calendar delivered", e, n.Load())
 	}
 }

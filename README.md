@@ -1,4 +1,4 @@
-# Festive 0.1.3 — a little greeting on meaningful days
+# Festive 0.1.4 — a little greeting on meaningful days
 
 Private, offline, opt-in holiday greetings. One portable download, native
 executables in separate subdirectories. This is a **preview release**, not
@@ -10,7 +10,8 @@ This project is under development. The Linux desktop path was tested on
 Tres (Labwc, fallback dialogs) and Pop!_OS COSMIC (native notifications
 and generated XDG startup service) with the 0.1.2 preview. Version 0.1.3
 adds startup cache refresh and cross-desktop hook migration, covered by
-host tests. Other Linux environments, Windows, macOS and BSD still need
+host tests. Version 0.1.4 adds belated holiday greetings, initially a
+seven-day catch-up window. Other Linux environments, Windows, macOS and BSD still need
 interactive desktop testing.
 
 The [Festive CI](https://github.com/Drmgiver/Festive/actions/workflows/ci.yml)
@@ -57,15 +58,45 @@ own licenses and notices in THIRD-PARTY/.
    Use `test` to confirm your desktop permits notifications before
    enabling startup. The greeting service starts automatically on the
    **next desktop login**. It checks the machine's local date approximately
-   once a minute and delivers each enabled occasion at most once per day
-   on that OS. It does not backfill missed dates. Notification settings
+   once a minute and delivers each enabled occasion at most once per
+   original holiday date on that OS. It checks today first, then unsent
+   greetings from the preceding seven local calendar days. Belated
+   greetings mark their original date explicitly. Notification settings
    such as Do Not Disturb can suppress display even when delivery succeeds.
 
 3. Use `disable PACK` to remove a calendar from your selected calendars.
    Use `uninstall` to stop automatic greetings while preserving settings.
    `status` displays the local data location and startup registration.
    `daemon` is a foreground option for desktops without autostart; stop
-   with Ctrl+C. `check` checks today immediately.
+   with Ctrl+C. `check` checks today and recent missed holidays immediately.
+
+## Belated greetings
+
+Festive catches up on an enabled holiday if the computer was off or the
+app was not running. For example, on January 1, an unsent Christmas
+greeting from December 25 is delivered as **Belated: Merry Christmas!**
+with its original date. An on-time greeting already recorded by an older
+Festive build is not repeated. Even on a first installation, the current
+opt-in calendars may have recent missed greetings.
+
+The default is seven days before today (plus today). Older dates are
+ignored, and tomorrow is never notified early. Change the window in days
+with the command below (Windows: `.\festive.exe catch-up 7`):
+
+    ./festive catch-up       # show current window
+    ./festive catch-up 0     # on-time greetings only
+    ./festive catch-up 7     # restore the default
+
+A window of 0–30 is supported. Every occurrence keeps its original
+per-OS-user delivery marker, so changing the window or relaunching does
+not repeat greetings that were successfully delivered. If a previously
+enabled pack has been disabled, it is no longer considered. Date-limited
+packs are checked against the original year, not the current year.
+`preview YYYY-MM-DD` remains an exact-date, read-only calendar preview.
+
+No new Windows build inherits the trust decision for an earlier binary.
+The previous Microsoft-cleared 0.1.3 Windows preview remains unchanged;
+never disable protection to run a new binary.
 
 ## Labwc and Tres startup (Linux/BSD)
 
@@ -104,7 +135,7 @@ and [Labwc options](https://labwc.github.io/labwc.1.html).
 
 You do not need administrator privileges. No network access, telemetry,
 account, Python, Go installation or other runtime is required by the
-distributed executable. On Linux/BSD, a notification failure triggers an informational Zenity dialog that closes after 20 seconds or when dismissed. If neither mechanism works, the greeting is retried rather than silently marked delivered. The machine must be on and logged in on the holiday.
+distributed executable. On Linux/BSD, a notification failure triggers an informational Zenity dialog that closes after 20 seconds or when dismissed. If neither mechanism works, the greeting is retried rather than silently marked delivered. The machine must be on and logged in to display greetings; missed dates can be caught up within the configured window.
 
 ## Calendars
 
@@ -175,7 +206,7 @@ The preview records notification claims before calling the native
 wrapper to prevent repeated greetings across concurrent checks. On an
 explicit notification command failure the claim is removed for retry.
 A crash after claiming and before displaying may lose that greeting.
-Delivery is per OS user and local calendar day.
+Delivery is per OS user, pack, rule and original local calendar day; the marker is shared by on-time and belated delivery.
 
 ## Sources for holiday packs and integration
 
@@ -195,7 +226,7 @@ Windows background executable:
 `go build -buildvcs=false -ldflags="-H=windowsgui" -o festive-background.exe .`.
 
 `go test ./...` checks known dates, opt-in, expiry, malformed calendar
-packs, retry, concurrency, preference persistence and 1,461 calendar
+packs, retry, concurrency, preference persistence, belated cutoff, year rollover, DST, and 1,461 calendar
 days across the C and Go engines, when a C compiler is present.
 
 The 0.1.1 update adds the Linux/BSD fallback after testing on Tres. The 0.1.2 update adds native Labwc startup registration after a successful manual hook test. See the [Zenity manual](https://manpages.ubuntu.com/manpages/noble/man1/zenity.1.html) for its dialog options.
